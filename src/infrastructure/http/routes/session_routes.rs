@@ -18,7 +18,7 @@ use crate::{
     infrastructure::{
         bootstrap::AppState,
         http::{
-            extractors::{AdminUser, ApiJson, ApiQuery, AuthUser},
+            extractors::{ApiJson, ApiQuery, AuthUser},
             value_objects::ApiResponse,
         },
     },
@@ -59,7 +59,7 @@ pub struct ListSessionsQuery {
 
 pub async fn create_session(
     State(app_state): State<Arc<AppState>>,
-    admin: AdminUser,
+    user: AuthUser,
     ApiJson(payload): ApiJson<SessionRequest>,
 ) -> impl IntoResponse {
     let use_case = CreateSessionUseCase {
@@ -69,7 +69,7 @@ pub async fn create_session(
     };
 
     let params = CreateSessionUseCaseParams {
-        user_id: admin.user_id,
+        user_id: user.user_id,
         name: payload.name,
         exercises: payload.exercises.into_iter().map(Into::into).collect(),
     };
@@ -113,7 +113,7 @@ pub async fn get_session(
 
 pub async fn update_session(
     State(app_state): State<Arc<AppState>>,
-    _admin: AdminUser,
+    user: AuthUser,
     Path(id): Path<String>,
     ApiJson(payload): ApiJson<SessionRequest>,
 ) -> impl IntoResponse {
@@ -123,6 +123,8 @@ pub async fn update_session(
     };
 
     let params = UpdateSessionUseCaseParams {
+        user_id: user.user_id,
+        role: user.role,
         id,
         name: payload.name,
         exercises: payload.exercises.into_iter().map(Into::into).collect(),
@@ -134,7 +136,7 @@ pub async fn update_session(
 
 pub async fn delete_session(
     State(app_state): State<Arc<AppState>>,
-    _admin: AdminUser,
+    user: AuthUser,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     let use_case = DeleteSessionUseCase {
@@ -142,7 +144,11 @@ pub async fn delete_session(
         fav_session_repository: app_state.fav_session_repository.clone(),
     };
 
-    let params = DeleteSessionUseCaseParams { id };
+    let params = DeleteSessionUseCaseParams {
+        user_id: user.user_id,
+        role: user.role,
+        id,
+    };
 
     let result = use_case.execute(params).await;
     ApiResponse::default(result)

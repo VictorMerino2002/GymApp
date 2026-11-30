@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::domain::value_objects::{Author, Muscle};
+use crate::domain::value_objects::{Author, Muscle, Role};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Session {
@@ -36,5 +36,9 @@ impl Session {
             exercises,
             muscles,
         }
+    }
+
+    pub fn can_be_managed_by(&self, user_id: &str, role: Role) -> bool {
+        role == Role::Admin || self.author.user_id == user_id
     }
 }

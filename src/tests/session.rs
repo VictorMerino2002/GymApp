@@ -13,13 +13,15 @@ use crate::{
     },
     domain::{
         entities::{ActivityKind, FavSession, Session, xp_for_level},
-        value_objects::{Error, Muscle},
+        value_objects::{Error, Muscle, Role},
     },
     tests::support::{
         InMemoryActivityRepository, InMemoryExerciseRepository, InMemoryFavSessionRepository,
         InMemorySessionRepository, InMemoryUserRepository, exercise, session, user,
     },
 };
+
+const SESSION_AUTHOR: &str = "admin";
 
 struct Context {
     users: Arc<InMemoryUserRepository>,
@@ -76,11 +78,25 @@ impl Context {
         name: &str,
         exercises: Vec<SessionExerciseInput>,
     ) -> Result<Session, Error> {
+        self.update_as(SESSION_AUTHOR, Role::User, id, name, exercises)
+            .await
+    }
+
+    async fn update_as(
+        &self,
+        user_id: &str,
+        role: Role,
+        id: &str,
+        name: &str,
+        exercises: Vec<SessionExerciseInput>,
+    ) -> Result<Session, Error> {
         UpdateSessionUseCase {
             session_repository: self.sessions.clone(),
             exercise_repository: self.exercises.clone(),
         }
         .execute(UpdateSessionUseCaseParams {
+            user_id: user_id.to_string(),
+            role,
             id: id.to_string(),
             name: name.to_string(),
             exercises,
@@ -89,11 +105,19 @@ impl Context {
     }
 
     async fn delete(&self, id: &str) -> Result<(), Error> {
+        self.delete_as(SESSION_AUTHOR, Role::User, id).await
+    }
+
+    async fn delete_as(&self, user_id: &str, role: Role, id: &str) -> Result<(), Error> {
         DeleteSessionUseCase {
             session_repository: self.sessions.clone(),
             fav_session_repository: self.fav_sessions.clone(),
         }
-        .execute(DeleteSessionUseCaseParams { id: id.to_string() })
+        .execute(DeleteSessionUseCaseParams {
+            user_id: user_id.to_string(),
+            role,
+            id: id.to_string(),
+        })
         .await
     }
 
@@ -211,6 +235,69 @@ async fn delete_session_removes_it_and_its_favorites() {
         context.delete("s1").await.unwrap_err().code,
         StatusCode::NOT_FOUND
     );
+}
+
+#[tokio::test]
+async fn only_author_or_admin_can_update_a_session() {
+    let context = Context::new();
+
+    let forbidden = context
+        .update_as("u1", Role::User, "s1", "Mine now", vec![set("bench", 3, 8)])
+        .await;
+    assert_eq!(forbidden.unwrap_err().code, StatusCode::FORBIDDEN);
+    assert_eq!(context.sessions.get("s1").unwrap().name, "Push");
+
+    let by_admin = context
+        .update_as(
+            "u1",
+            Role::Admin,
+            "s1",
+            "Moderated",
+            vec![set("bench", 3, 8)],
+        )
+        .await
+        .unwrap();
+    assert_eq!(by_admin.name, "Moderated");
+    assert_eq!(by_admin.author.user_id, SESSION_AUTHOR);
+}
+
+#[tokio::test]
+async fn only_author_or_admin_can_delete_a_session() {
+    let context = Context::new();
+
+    let forbidden = context.delete_as("u1", Role::User, "s1").await;
+    assert_eq!(forbidden.unwrap_err().code, StatusCode::FORBIDDEN);
+    assert!(context.sessions.get("s1").is_some());
+
+    context.delete_as("u1", Role::Admin, "s1").await.unwrap();
+    assert!(context.sessions.get("s1").is_none());
+}
+
+#[tokio::test]
+async fn created_session_can_be_managed_by_its_author() {
+    let context = Context::new();
+    let created = context
+        .create("Mine", vec![set("bench", 3, 8)])
+        .await
+        .unwrap();
+
+    let updated = context
+        .update_as(
+            "u1",
+            Role::User,
+            &created.id,
+            "Still mine",
+            vec![set("dips", 3, 10)],
+        )
+        .await
+        .unwrap();
+    assert_eq!(updated.name, "Still mine");
+
+    context
+        .delete_as("u1", Role::User, &created.id)
+        .await
+        .unwrap();
+    assert!(context.sessions.get(&created.id).is_none());
 }
 
 #[tokio::test]

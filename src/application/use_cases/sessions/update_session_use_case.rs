@@ -8,7 +8,10 @@ use crate::{
             validate_session,
         },
     },
-    domain::{entities::Session, value_objects::Error},
+    domain::{
+        entities::Session,
+        value_objects::{Error, Role},
+    },
 };
 
 pub struct UpdateSessionUseCase {
@@ -17,6 +20,8 @@ pub struct UpdateSessionUseCase {
 }
 
 pub struct UpdateSessionUseCaseParams {
+    pub user_id: String,
+    pub role: Role,
     pub id: String,
     pub name: String,
     pub exercises: Vec<SessionExerciseInput>,
@@ -31,6 +36,10 @@ impl UpdateSessionUseCase {
             .find_by_id(&params.id)
             .await?
             .ok_or_else(|| Error::not_found("Session not found"))?;
+
+        if !session.can_be_managed_by(&params.user_id, params.role) {
+            return Err(Error::forbidden("You can only modify your own sessions"));
+        }
 
         let catalog = self
             .exercise_repository
