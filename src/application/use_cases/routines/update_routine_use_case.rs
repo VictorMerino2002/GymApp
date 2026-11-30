@@ -5,7 +5,10 @@ use crate::{
         ports::repositories::{RoutineRepository, SessionRepository},
         use_cases::routines::routine_input::{RoutineInput, build_session_refs, validate_routine},
     },
-    domain::{entities::Routine, value_objects::Error},
+    domain::{
+        entities::Routine,
+        value_objects::{Error, Role},
+    },
 };
 
 pub struct UpdateRoutineUseCase {
@@ -14,6 +17,8 @@ pub struct UpdateRoutineUseCase {
 }
 
 pub struct UpdateRoutineUseCaseParams {
+    pub user_id: String,
+    pub role: Role,
     pub id: String,
     pub routine: RoutineInput,
 }
@@ -27,6 +32,10 @@ impl UpdateRoutineUseCase {
             .find_by_id(&params.id)
             .await?
             .ok_or_else(|| Error::not_found("Routine not found"))?;
+
+        if !routine.can_be_managed_by(&params.user_id, params.role) {
+            return Err(Error::forbidden("You can only modify your own routines"));
+        }
 
         let input = params.routine;
         let catalog = self

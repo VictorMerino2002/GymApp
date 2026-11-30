@@ -13,7 +13,7 @@ use crate::{
     },
     domain::{
         entities::{FavRoutine, Routine},
-        value_objects::{DifficultyLevel, Error},
+        value_objects::{DifficultyLevel, Error, Role},
     },
     tests::support::{
         InMemoryFavRoutineRepository, InMemoryRoutineRepository, InMemorySessionRepository,
@@ -65,11 +65,23 @@ impl Context {
     }
 
     async fn update(&self, id: &str, input: RoutineInput) -> Result<Routine, Error> {
+        self.update_as("u1", Role::User, id, input).await
+    }
+
+    async fn update_as(
+        &self,
+        user_id: &str,
+        role: Role,
+        id: &str,
+        input: RoutineInput,
+    ) -> Result<Routine, Error> {
         UpdateRoutineUseCase {
             routine_repository: self.routines.clone(),
             session_repository: self.sessions.clone(),
         }
         .execute(UpdateRoutineUseCaseParams {
+            user_id: user_id.to_string(),
+            role,
             id: id.to_string(),
             routine: input,
         })
@@ -77,11 +89,19 @@ impl Context {
     }
 
     async fn delete(&self, id: &str) -> Result<(), Error> {
+        self.delete_as("u1", Role::User, id).await
+    }
+
+    async fn delete_as(&self, user_id: &str, role: Role, id: &str) -> Result<(), Error> {
         DeleteRoutineUseCase {
             routine_repository: self.routines.clone(),
             fav_routine_repository: self.fav_routines.clone(),
         }
-        .execute(DeleteRoutineUseCaseParams { id: id.to_string() })
+        .execute(DeleteRoutineUseCaseParams {
+            user_id: user_id.to_string(),
+            role,
+            id: id.to_string(),
+        })
         .await
     }
 }
@@ -187,4 +207,42 @@ async fn delete_routine_removes_it_and_its_favorites() {
         context.delete(&routine.id).await.unwrap_err().code,
         StatusCode::NOT_FOUND
     );
+}
+
+#[tokio::test]
+async fn only_author_or_admin_can_update_a_routine() {
+    let context = Context::new();
+    let created = context.create(input(&["s1"])).await.unwrap();
+
+    let forbidden = context
+        .update_as("u2", Role::User, &created.id, input(&["s2"]))
+        .await;
+    assert_eq!(forbidden.unwrap_err().code, StatusCode::FORBIDDEN);
+    assert_eq!(
+        session_names(&context.routines.get(&created.id).unwrap()),
+        ["Push"]
+    );
+
+    let by_admin = context
+        .update_as("u2", Role::Admin, &created.id, input(&["s2"]))
+        .await
+        .unwrap();
+    assert_eq!(session_names(&by_admin), ["Pull"]);
+    assert_eq!(by_admin.author.user_id, "u1");
+}
+
+#[tokio::test]
+async fn only_author_or_admin_can_delete_a_routine() {
+    let context = Context::new();
+    let created = context.create(input(&["s1"])).await.unwrap();
+
+    let forbidden = context.delete_as("u2", Role::User, &created.id).await;
+    assert_eq!(forbidden.unwrap_err().code, StatusCode::FORBIDDEN);
+    assert!(context.routines.get(&created.id).is_some());
+
+    context
+        .delete_as("u2", Role::Admin, &created.id)
+        .await
+        .unwrap();
+    assert!(context.routines.get(&created.id).is_none());
 }

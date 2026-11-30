@@ -18,7 +18,7 @@ use crate::{
     infrastructure::{
         bootstrap::AppState,
         http::{
-            extractors::{AdminUser, ApiJson, ApiQuery},
+            extractors::{ApiJson, ApiQuery, AuthUser},
             value_objects::ApiResponse,
         },
     },
@@ -55,7 +55,7 @@ pub struct ListRoutinesQuery {
 
 pub async fn create_routine(
     State(app_state): State<Arc<AppState>>,
-    admin: AdminUser,
+    user: AuthUser,
     ApiJson(payload): ApiJson<RoutineRequest>,
 ) -> impl IntoResponse {
     let use_case = CreateRoutineUseCase {
@@ -65,7 +65,7 @@ pub async fn create_routine(
     };
 
     let params = CreateRoutineUseCaseParams {
-        user_id: admin.user_id,
+        user_id: user.user_id,
         routine: payload.into(),
     };
 
@@ -107,7 +107,7 @@ pub async fn get_routine(
 
 pub async fn update_routine(
     State(app_state): State<Arc<AppState>>,
-    _admin: AdminUser,
+    user: AuthUser,
     Path(id): Path<String>,
     ApiJson(payload): ApiJson<RoutineRequest>,
 ) -> impl IntoResponse {
@@ -117,6 +117,8 @@ pub async fn update_routine(
     };
 
     let params = UpdateRoutineUseCaseParams {
+        user_id: user.user_id,
+        role: user.role,
         id,
         routine: payload.into(),
     };
@@ -127,7 +129,7 @@ pub async fn update_routine(
 
 pub async fn delete_routine(
     State(app_state): State<Arc<AppState>>,
-    _admin: AdminUser,
+    user: AuthUser,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     let use_case = DeleteRoutineUseCase {
@@ -135,7 +137,11 @@ pub async fn delete_routine(
         fav_routine_repository: app_state.fav_routine_repository.clone(),
     };
 
-    let params = DeleteRoutineUseCaseParams { id };
+    let params = DeleteRoutineUseCaseParams {
+        user_id: user.user_id,
+        role: user.role,
+        id,
+    };
 
     let result = use_case.execute(params).await;
     ApiResponse::default(result)

@@ -2,7 +2,7 @@ use chrono::{NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::domain::value_objects::{Author, DifficultyLevel};
+use crate::domain::value_objects::{Author, DifficultyLevel, Role};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Routine {
@@ -41,5 +41,9 @@ impl Routine {
             sessions,
             created_at: Utc::now().date_naive(),
         }
+    }
+
+    pub fn can_be_managed_by(&self, user_id: &str, role: Role) -> bool {
+        role == Role::Admin || self.author.user_id == user_id
     }
 }
