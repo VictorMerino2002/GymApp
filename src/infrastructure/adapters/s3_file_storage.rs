@@ -28,6 +28,8 @@ impl S3FileStorage {
     }
 }
 
+const CLIENT_HEADERS: &[&str] = &["content-type", "content-length"];
+
 #[async_trait]
 impl FileStoragePort for S3FileStorage {
     async fn presign_upload(
@@ -57,6 +59,7 @@ impl FileStoragePort for S3FileStorage {
             url: presigned.uri().to_string(),
             headers: presigned
                 .headers()
+                .filter(|(name, _)| CLIENT_HEADERS.contains(&name.to_ascii_lowercase().as_str()))
                 .map(|(name, value)| (name.to_string(), value.to_string()))
                 .collect(),
         })
