@@ -1,13 +1,13 @@
-use std::{collections::BTreeMap, sync::Mutex};
+use std::{
+    collections::BTreeMap,
+    sync::{Arc, Mutex},
+};
 
 use async_trait::async_trait;
 
 use crate::{
     application::ports::repositories::ExerciseRepository,
-    domain::{
-        entities::Exercise,
-        value_objects::{Equipment, Error, ExerciseCategory, Muscle, Page},
-    },
+    domain::{entities::Exercise, value_objects::Error},
 };
 
 #[derive(Default)]
@@ -50,41 +50,10 @@ impl ExerciseRepository for InMemoryExerciseRepository {
             .collect())
     }
 
-    async fn find_all(&self) -> Result<Vec<Exercise>, Error> {
-        Ok(self.exercises.lock().unwrap().values().cloned().collect())
-    }
-
-    async fn find_paginated(
-        &self,
-        limit: u16,
-        cursor: Option<&str>,
-        muscle: Option<Muscle>,
-        category: Option<ExerciseCategory>,
-        equipment: Option<Equipment>,
-    ) -> Result<Page<Exercise>, Error> {
-        let matching: Vec<Exercise> = self
-            .exercises
-            .lock()
-            .unwrap()
-            .values()
-            .filter(|e| cursor.is_none_or(|c| e.id.as_str() > c))
-            .filter(|e| {
-                muscle.is_none_or(|m| {
-                    e.primary_muscles.contains(&m) || e.secondary_muscles.contains(&m)
-                })
-            })
-            .filter(|e| category.is_none_or(|c| e.category == c))
-            .filter(|e| equipment.is_none_or(|q| e.equipment.contains(&q)))
-            .cloned()
-            .collect();
-
-        let has_more = matching.len() > usize::from(limit);
-        let items: Vec<Exercise> = matching.into_iter().take(usize::from(limit)).collect();
-        let next_cursor = has_more
-            .then(|| items.last().map(|e| e.id.clone()))
-            .flatten();
-
-        Ok(Page { items, next_cursor })
+    async fn find_all(&self) -> Result<Arc<Vec<Exercise>>, Error> {
+        Ok(Arc::new(
+            self.exercises.lock().unwrap().values().cloned().collect(),
+        ))
     }
 
     async fn save(&self, exercise: &Exercise) -> Result<(), Error> {

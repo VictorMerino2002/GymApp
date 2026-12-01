@@ -1,6 +1,7 @@
 mod active_routine;
 mod auth;
 mod exercise;
+mod exercise_search;
 mod friendship;
 mod pagination;
 mod routine;

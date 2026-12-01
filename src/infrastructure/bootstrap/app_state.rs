@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use crate::{
     application::ports::{
@@ -12,13 +12,16 @@ use crate::{
     infrastructure::adapters::{
         Argon2PasswordHasher, JwtEncoder, S3FileStorage,
         repositories::{
-            DynamodbActivityRepository, DynamodbExerciseHistoryRepository,
-            DynamodbExerciseRepository, DynamodbFavRoutineRepository, DynamodbFavSessionRepository,
+            CachedExerciseRepository, DynamodbActivityRepository,
+            DynamodbExerciseHistoryRepository, DynamodbExerciseRepository,
+            DynamodbFavRoutineRepository, DynamodbFavSessionRepository,
             DynamodbFriendshipRepository, DynamodbRoutineRepository, DynamodbSessionRepository,
             DynamodbUserRepository,
         },
     },
 };
+
+const EXERCISE_CATALOGUE_TTL: Duration = Duration::from_secs(5 * 60);
 
 pub struct AppState {
     pub user_repository: Arc<dyn UserRepository>,
@@ -60,8 +63,13 @@ impl AppState {
         let user_repository = DynamodbUserRepository::new(dynamodb.clone(), users_table);
         let activity_repository =
             DynamodbActivityRepository::new(dynamodb.clone(), activities_table);
-        let exercise_repository =
-            DynamodbExerciseRepository::new(dynamodb.clone(), exercises_table);
+        let exercise_repository = CachedExerciseRepository::new(
+            Arc::new(DynamodbExerciseRepository::new(
+                dynamodb.clone(),
+                exercises_table,
+            )),
+            EXERCISE_CATALOGUE_TTL,
+        );
         let exercise_history_repository =
             DynamodbExerciseHistoryRepository::new(dynamodb.clone(), exercise_history_table);
         let session_repository = DynamodbSessionRepository::new(dynamodb.clone(), sessions_table);

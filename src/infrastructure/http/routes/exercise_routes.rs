@@ -62,6 +62,7 @@ impl From<ExerciseRequest> for ExerciseInput {
 pub struct ListExercisesQuery {
     limit: Option<u16>,
     cursor: Option<String>,
+    name: Option<String>,
     muscle: Option<Muscle>,
     category: Option<ExerciseCategory>,
     equipment: Option<Equipment>,
@@ -78,6 +79,7 @@ pub async fn list_exercises(
     let params = ListExercisesUseCaseParams {
         limit: query.limit,
         cursor: query.cursor,
+        name: query.name,
         muscle: query.muscle,
         category: query.category,
         equipment: query.equipment,

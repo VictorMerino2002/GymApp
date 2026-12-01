@@ -78,6 +78,7 @@ async fn list(
         ListExercisesUseCaseParams {
             limit,
             cursor,
+            name: None,
             muscle,
             category,
             equipment: None,
@@ -551,7 +552,7 @@ async fn list_exercises_filters_by_category_and_muscle() {
     .await
     .unwrap();
 
-    assert_eq!(ids(cardio), ["b", "c"]);
+    assert_eq!(ids(cardio), ["c", "b"]);
     assert_eq!(ids(cardio_legs), ["b"]);
     assert_eq!(ids(strength), ["a"]);
 }
@@ -667,6 +668,7 @@ async fn list_exercises_filters_by_equipment() {
 
     let ids = |page: Page<Exercise>| page.items.into_iter().map(|e| e.id).collect::<Vec<_>>();
     let filter = |muscle, equipment| ListExercisesUseCaseParams {
+        name: None,
         limit: None,
         cursor: None,
         muscle,
@@ -687,7 +689,7 @@ async fn list_exercises_filters_by_equipment() {
         .await
         .unwrap();
 
-    assert_eq!(ids(dumbbell), ["a", "b"]);
+    assert_eq!(ids(dumbbell), ["b", "a"]);
     assert_eq!(ids(chest_dumbbell), ["a"]);
     assert_eq!(ids(bench), ["a"]);
 }
