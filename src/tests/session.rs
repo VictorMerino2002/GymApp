@@ -17,7 +17,8 @@ use crate::{
     },
     tests::support::{
         InMemoryActivityRepository, InMemoryExerciseRepository, InMemoryFavSessionRepository,
-        InMemorySessionRepository, InMemoryUserRepository, exercise, session, user,
+        InMemoryRoutineRepository, InMemorySessionRepository, InMemoryUserRepository, exercise,
+        session, user,
     },
 };
 
@@ -126,6 +127,7 @@ impl Context {
             session_repository: self.sessions.clone(),
             user_repository: self.users.clone(),
             activity_repository: self.activities.clone(),
+            routine_repository: Arc::new(InMemoryRoutineRepository::default()),
         }
     }
 

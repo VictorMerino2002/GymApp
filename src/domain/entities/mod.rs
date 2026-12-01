@@ -1,3 +1,4 @@
+mod active_routine;
 mod activity;
 mod exercise;
 mod exercise_history;
@@ -8,6 +9,7 @@ mod routine;
 mod session;
 mod user;
 
+pub use active_routine::ActiveRoutine;
 pub use activity::{Activity, ActivityKind};
 pub use exercise::Exercise;
 pub use exercise_history::ExerciseHistory;

@@ -127,6 +127,7 @@ impl UserRepository for InMemoryUserRepository {
         }
         stored.stats = user.stats;
         stored.personal_records = user.personal_records.clone();
+        stored.active_routine = user.active_routine.clone();
         Ok(true)
     }
 

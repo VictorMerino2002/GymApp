@@ -1,3 +1,4 @@
+mod active_routine;
 mod auth;
 mod exercise;
 mod friendship;

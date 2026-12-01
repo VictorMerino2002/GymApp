@@ -5,13 +5,18 @@ use serde::Serialize;
 
 use crate::{
     application::{
-        ports::repositories::{ActivityRepository, SessionRepository, UserRepository},
+        ports::repositories::{
+            ActivityRepository, RoutineRepository, SessionRepository, UserRepository,
+        },
         use_cases::{
             activity_publisher::{level_up, publish_activities},
             user_progress::update_user_progress,
         },
     },
-    domain::{entities::ActivityKind, value_objects::Error},
+    domain::{
+        entities::{ActivityKind, Routine},
+        value_objects::Error,
+    },
 };
 
 #[derive(Debug, Serialize)]
@@ -21,12 +26,14 @@ pub struct SessionCompletion {
     pub xp: u32,
     pub level: u32,
     pub sessions_done: u32,
+    pub routine_advanced: bool,
 }
 
 pub struct CompleteSessionUseCase {
     pub session_repository: Arc<dyn SessionRepository>,
     pub user_repository: Arc<dyn UserRepository>,
     pub activity_repository: Arc<dyn ActivityRepository>,
+    pub routine_repository: Arc<dyn RoutineRepository>,
 }
 
 pub struct CompleteSessionUseCaseParams {
@@ -46,11 +53,17 @@ impl CompleteSessionUseCase {
             .ok_or_else(|| Error::not_found("Session not found"))?;
 
         let today = Utc::now().date_naive();
-        let (xp_awarded, level_before, stats) =
+        let active_routine = self.active_routine(&params.user_id).await?;
+
+        let (xp_awarded, level_before, stats, routine_advanced) =
             update_user_progress(&*self.user_repository, &params.user_id, |user| {
                 let level_before = user.stats.level();
                 let xp_awarded = user.complete_session(today);
-                (xp_awarded, level_before, user.stats)
+                let routine_advanced = match (&mut user.active_routine, &active_routine) {
+                    (Some(active), Some(routine)) => active.record_session(routine, &session.id),
+                    _ => false,
+                };
+                (xp_awarded, level_before, user.stats, routine_advanced)
             })
             .await?;
 
@@ -67,6 +80,21 @@ impl CompleteSessionUseCase {
             xp: stats.xp,
             level: stats.level(),
             sessions_done: stats.sessions_done,
+            routine_advanced,
         })
+    }
+
+    async fn active_routine(&self, user_id: &str) -> Result<Option<Routine>, Error> {
+        let routine_id = self
+            .user_repository
+            .find_by_id(user_id)
+            .await?
+            .and_then(|user| user.active_routine)
+            .map(|active| active.routine_id);
+
+        match routine_id {
+            Some(routine_id) => self.routine_repository.find_by_id(&routine_id).await,
+            None => Ok(None),
+        }
     }
 }

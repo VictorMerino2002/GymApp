@@ -6,7 +6,9 @@ use serde::{Deserialize, Deserializer};
 use crate::{
     application::use_cases::me::{
         ChangePasswordUseCase, ChangePasswordUseCaseParams, DeleteAccountUseCase,
-        DeleteAccountUseCaseParams, GetProfileUseCase, GetProfileUseCaseParams,
+        DeleteAccountUseCaseParams, GetActiveRoutineUseCase, GetActiveRoutineUseCaseParams,
+        GetProfileUseCase, GetProfileUseCaseParams, StartActiveRoutineUseCase,
+        StartActiveRoutineUseCaseParams, StopActiveRoutineUseCase, StopActiveRoutineUseCaseParams,
         UpdateProfileUseCase, UpdateProfileUseCaseParams,
     },
     infrastructure::{
@@ -38,6 +40,11 @@ pub struct UpdateProfileRequest {
 pub struct ChangePasswordRequest {
     current_password: String,
     new_password: String,
+}
+
+#[derive(Deserialize)]
+pub struct StartActiveRoutineRequest {
+    routine_id: String,
 }
 
 #[derive(Deserialize)]
@@ -119,6 +126,58 @@ pub async fn delete_account(
     let params = DeleteAccountUseCaseParams {
         user_id: user.user_id,
         password: payload.password,
+    };
+
+    let result = use_case.execute(params).await;
+    ApiResponse::default(result)
+}
+
+pub async fn get_active_routine(
+    State(app_state): State<Arc<AppState>>,
+    user: AuthUser,
+) -> impl IntoResponse {
+    let use_case = GetActiveRoutineUseCase {
+        user_repository: app_state.user_repository.clone(),
+        routine_repository: app_state.routine_repository.clone(),
+    };
+
+    let params = GetActiveRoutineUseCaseParams {
+        user_id: user.user_id,
+    };
+
+    let result = use_case.execute(params).await;
+    ApiResponse::default(result)
+}
+
+pub async fn start_active_routine(
+    State(app_state): State<Arc<AppState>>,
+    user: AuthUser,
+    ApiJson(payload): ApiJson<StartActiveRoutineRequest>,
+) -> impl IntoResponse {
+    let use_case = StartActiveRoutineUseCase {
+        user_repository: app_state.user_repository.clone(),
+        routine_repository: app_state.routine_repository.clone(),
+    };
+
+    let params = StartActiveRoutineUseCaseParams {
+        user_id: user.user_id,
+        routine_id: payload.routine_id,
+    };
+
+    let result = use_case.execute(params).await;
+    ApiResponse::default(result)
+}
+
+pub async fn stop_active_routine(
+    State(app_state): State<Arc<AppState>>,
+    user: AuthUser,
+) -> impl IntoResponse {
+    let use_case = StopActiveRoutineUseCase {
+        user_repository: app_state.user_repository.clone(),
+    };
+
+    let params = StopActiveRoutineUseCaseParams {
+        user_id: user.user_id,
     };
 
     let result = use_case.execute(params).await;

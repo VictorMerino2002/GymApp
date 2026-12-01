@@ -4,7 +4,10 @@ use chrono::{Datelike, Duration, NaiveDate};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::domain::value_objects::{Error, Role};
+use crate::domain::{
+    entities::ActiveRoutine,
+    value_objects::{Error, Role},
+};
 
 const MIN_USERNAME_LENGTH: usize = 3;
 const MAX_USERNAME_LENGTH: usize = 20;
@@ -32,6 +35,8 @@ pub struct User {
     pub password_hash: Option<String>,
     #[serde(default)]
     pub token_version: u32,
+    #[serde(default)]
+    pub active_routine: Option<ActiveRoutine>,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -171,6 +176,7 @@ impl User {
             personal_records: HashMap::new(),
             password_hash: Some(password_hash.into()),
             token_version: 0,
+            active_routine: None,
         }
     }
 

@@ -208,12 +208,24 @@ impl UserRepository for DynamodbUserRepository {
         let records = serde_dynamo::to_attribute_value(&user.personal_records)
             .map_err(|_| Error::internal_server("Could not update user stats"))?;
 
-        let result = self
+        let active_routine = user
+            .active_routine
+            .as_ref()
+            .map(serde_dynamo::to_attribute_value)
+            .transpose()
+            .map_err(|_| Error::internal_server("Could not update user stats"))?;
+        let update_expression = if active_routine.is_some() {
+            "SET #stats = :stats, #records = :records, #active = :active"
+        } else {
+            "SET #stats = :stats, #records = :records REMOVE #active"
+        };
+
+        let mut request = self
             .client
             .update_item()
             .table_name(&self.table_name)
             .key("id", AttributeValue::S(user.id.clone()))
-            .update_expression("SET #stats = :stats, #records = :records")
+            .update_expression(update_expression)
             .condition_expression(if expected_version == 0 {
                 "attribute_exists(id) AND (attribute_not_exists(#stats.#version) OR #stats.#version = :expected)"
             } else {
@@ -222,14 +234,17 @@ impl UserRepository for DynamodbUserRepository {
             .expression_attribute_names("#stats", "stats")
             .expression_attribute_names("#records", "personal_records")
             .expression_attribute_names("#version", "progress_version")
+            .expression_attribute_names("#active", "active_routine")
             .expression_attribute_values(":stats", stats)
             .expression_attribute_values(":records", records)
             .expression_attribute_values(
                 ":expected",
                 AttributeValue::N(expected_version.to_string()),
-            )
-            .send()
-            .await;
+            );
+        if let Some(active_routine) = active_routine {
+            request = request.expression_attribute_values(":active", active_routine);
+        }
+        let result = request.send().await;
 
         match result {
             Ok(_) => Ok(true),

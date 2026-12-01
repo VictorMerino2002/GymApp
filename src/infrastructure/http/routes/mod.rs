@@ -40,6 +40,12 @@ pub fn router(app_state: Arc<AppState>) -> Router {
         )
         .route("/me/password", post(me_routes::change_password))
         .route(
+            "/me/active-routine",
+            get(me_routes::get_active_routine)
+                .put(me_routes::start_active_routine)
+                .delete(me_routes::stop_active_routine),
+        )
+        .route(
             "/exercises",
             get(exercise_routes::list_exercises).post(exercise_routes::create_exercise),
         )
