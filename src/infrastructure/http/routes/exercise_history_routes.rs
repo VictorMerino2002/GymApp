@@ -36,6 +36,8 @@ pub struct ExerciseHistoryRequest {
 #[derive(Deserialize)]
 pub struct ListExerciseHistoryQuery {
     exercise_id: Option<String>,
+    from: Option<DateTime<Utc>>,
+    to: Option<DateTime<Utc>>,
     limit: Option<u16>,
     cursor: Option<String>,
 }
@@ -78,6 +80,8 @@ pub async fn list_exercise_history(
     let params = ListExerciseHistoryUseCaseParams {
         user_id: user.user_id,
         exercise_id: query.exercise_id,
+        from: query.from,
+        to: query.to,
         limit: query.limit,
         cursor: query.cursor,
     };

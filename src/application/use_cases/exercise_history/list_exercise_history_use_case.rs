@@ -1,7 +1,9 @@
 use std::sync::Arc;
 
+use chrono::{DateTime, Utc};
+
 use crate::{
-    application::ports::repositories::ExerciseHistoryRepository,
+    application::ports::repositories::{ExerciseHistoryRepository, HistoryQuery},
     domain::{
         entities::ExerciseHistory,
         value_objects::{Error, Page},
@@ -18,6 +20,8 @@ pub struct ListExerciseHistoryUseCase {
 pub struct ListExerciseHistoryUseCaseParams {
     pub user_id: String,
     pub exercise_id: Option<String>,
+    pub from: Option<DateTime<Utc>>,
+    pub to: Option<DateTime<Utc>>,
     pub limit: Option<u16>,
     pub cursor: Option<String>,
 }
@@ -35,13 +39,20 @@ impl ListExerciseHistoryUseCase {
             )));
         }
 
+        if let (Some(from), Some(to)) = (params.from, params.to)
+            && from > to
+        {
+            return Err(Error::bad_request("from must not be after to"));
+        }
+
+        let query = HistoryQuery {
+            exercise_id: params.exercise_id,
+            from: params.from,
+            to: params.to,
+        };
+
         self.exercise_history_repository
-            .find_by_user(
-                &params.user_id,
-                params.exercise_id.as_deref(),
-                limit,
-                params.cursor.as_deref(),
-            )
+            .find_by_user(&params.user_id, &query, limit, params.cursor.as_deref())
             .await
     }
 }

@@ -3,6 +3,7 @@ mod auth;
 mod exercise;
 mod exercise_search;
 mod friendship;
+mod history;
 mod pagination;
 mod routine;
 mod session;

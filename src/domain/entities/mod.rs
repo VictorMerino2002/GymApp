@@ -13,7 +13,7 @@ mod user;
 pub use active_routine::ActiveRoutine;
 pub use activity::{Activity, ActivityKind};
 pub use exercise::Exercise;
-pub use exercise_history::ExerciseHistory;
+pub use exercise_history::{ExerciseHistory, history_id_range};
 pub use exercise_search::{ExerciseQuery, fold, search_exercises};
 pub use fav_routine::FavRoutine;
 pub use fav_session::FavSession;

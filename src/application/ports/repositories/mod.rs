@@ -9,7 +9,7 @@ mod session_repository;
 mod user_repository;
 
 pub use activity_repository::ActivityRepository;
-pub use exercise_history_repository::ExerciseHistoryRepository;
+pub use exercise_history_repository::{ExerciseHistoryRepository, HistoryQuery};
 pub use exercise_repository::ExerciseRepository;
 pub use fav_routine_repository::FavRoutineRepository;
 pub use fav_session_repository::FavSessionRepository;

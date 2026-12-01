@@ -1,9 +1,17 @@
 use async_trait::async_trait;
+use chrono::{DateTime, Utc};
 
 use crate::domain::{
     entities::ExerciseHistory,
     value_objects::{Error, Page},
 };
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HistoryQuery {
+    pub exercise_id: Option<String>,
+    pub from: Option<DateTime<Utc>>,
+    pub to: Option<DateTime<Utc>>,
+}
 
 #[async_trait]
 pub trait ExerciseHistoryRepository: Send + Sync {
@@ -11,7 +19,7 @@ pub trait ExerciseHistoryRepository: Send + Sync {
     async fn find_by_user(
         &self,
         user_id: &str,
-        exercise_id: Option<&str>,
+        query: &HistoryQuery,
         limit: u16,
         cursor: Option<&str>,
     ) -> Result<Page<ExerciseHistory>, Error>;

@@ -4,9 +4,9 @@ use async_trait::async_trait;
 use aws_sdk_dynamodb::{Client, types::AttributeValue};
 
 use crate::{
-    application::ports::repositories::ExerciseHistoryRepository,
+    application::ports::repositories::{ExerciseHistoryRepository, HistoryQuery},
     domain::{
-        entities::ExerciseHistory,
+        entities::{ExerciseHistory, history_id_range},
         value_objects::{Error, Page},
     },
     infrastructure::adapters::repositories::{
@@ -67,19 +67,23 @@ impl ExerciseHistoryRepository for DynamodbExerciseHistoryRepository {
     async fn find_by_user(
         &self,
         user_id: &str,
-        exercise_id: Option<&str>,
+        query: &HistoryQuery,
         limit: u16,
         cursor: Option<&str>,
     ) -> Result<Page<ExerciseHistory>, Error> {
         let start_key = cursor.map(|id| history_key(user_id, id));
+        let (lower, upper) = history_id_range(query.from, query.to);
+        let exercise_id = query.exercise_id.as_deref();
 
         let page = collect_page(limit, start_key, sk_cursor, |start_key| {
             let mut request = self
                 .client
                 .query()
                 .table_name(&self.table_name)
-                .key_condition_expression("user_id = :user_id")
+                .key_condition_expression("user_id = :user_id AND sk BETWEEN :lower AND :upper")
                 .expression_attribute_values(":user_id", AttributeValue::S(user_id.to_string()))
+                .expression_attribute_values(":lower", AttributeValue::S(lower.clone()))
+                .expression_attribute_values(":upper", AttributeValue::S(upper.clone()))
                 .scan_index_forward(false)
                 .limit(i32::from(limit))
                 .set_exclusive_start_key(start_key);

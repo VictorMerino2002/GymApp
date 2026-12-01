@@ -42,3 +42,20 @@ impl ExerciseHistory {
         }
     }
 }
+
+fn id_prefix(at: DateTime<Utc>) -> String {
+    let millis = u64::try_from(at.timestamp_millis()).unwrap_or(0) & 0xffff_ffff_ffff;
+    format!("{:08x}-{:04x}", millis >> 16, millis & 0xffff)
+}
+
+pub fn history_id_range(
+    from: Option<DateTime<Utc>>,
+    to: Option<DateTime<Utc>>,
+) -> (String, String) {
+    let lower = from.map_or_else(|| "00000000-0000".to_string(), id_prefix);
+    let upper = to.map_or_else(|| "ffffffff-ffff".to_string(), id_prefix);
+    (
+        format!("{lower}-0000-0000-000000000000"),
+        format!("{upper}-ffff-ffff-ffffffffffff"),
+    )
+}

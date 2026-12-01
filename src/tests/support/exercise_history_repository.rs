@@ -3,7 +3,7 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 
 use crate::{
-    application::ports::repositories::ExerciseHistoryRepository,
+    application::ports::repositories::{ExerciseHistoryRepository, HistoryQuery},
     domain::{
         entities::ExerciseHistory,
         value_objects::{Error, Page},
@@ -36,7 +36,7 @@ impl ExerciseHistoryRepository for InMemoryExerciseHistoryRepository {
     async fn find_by_user(
         &self,
         user_id: &str,
-        exercise_id: Option<&str>,
+        query: &HistoryQuery,
         limit: u16,
         _cursor: Option<&str>,
     ) -> Result<Page<ExerciseHistory>, Error> {
@@ -45,7 +45,15 @@ impl ExerciseHistoryRepository for InMemoryExerciseHistoryRepository {
             .lock()
             .unwrap()
             .iter()
-            .filter(|e| e.user_id == user_id && exercise_id.is_none_or(|id| e.exercise_id == id))
+            .filter(|e| {
+                e.user_id == user_id
+                    && query
+                        .exercise_id
+                        .as_deref()
+                        .is_none_or(|id| e.exercise_id == id)
+                    && query.from.is_none_or(|from| e.performed_at >= from)
+                    && query.to.is_none_or(|to| e.performed_at <= to)
+            })
             .cloned()
             .collect();
         items.truncate(usize::from(limit));
