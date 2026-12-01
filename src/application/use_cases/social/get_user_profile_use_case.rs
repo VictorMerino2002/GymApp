@@ -1,5 +1,6 @@
 use std::{collections::HashMap, sync::Arc};
 
+use chrono::{NaiveDate, Utc};
 use serde::Serialize;
 
 use crate::{
@@ -18,6 +19,7 @@ pub struct PublicProfile {
     pub level: u32,
     pub xp: u32,
     pub streak_weeks: u32,
+    pub last_workout_date: Option<NaiveDate>,
     pub sessions_done: u32,
     pub exercises_done: u32,
     pub is_me: bool,
@@ -73,7 +75,8 @@ impl GetUserProfileUseCase {
         Ok(PublicProfile {
             level: user.stats.level(),
             xp: user.stats.xp,
-            streak_weeks: user.stats.streak_weeks,
+            streak_weeks: user.stats.streak_on(Utc::now().date_naive()),
+            last_workout_date: user.stats.last_workout_date,
             sessions_done: user.stats.sessions_done,
             exercises_done: user.stats.exercises_done,
             id: user.id,

@@ -1,5 +1,6 @@
 use std::{collections::HashMap, sync::Arc};
 
+use chrono::{NaiveDate, Utc};
 use serde::Serialize;
 
 use crate::{
@@ -20,6 +21,9 @@ pub struct Friend {
     pub picture_url: Option<String>,
     pub status: FriendshipStatus,
     pub requested_by_me: bool,
+    pub level: u32,
+    pub streak_weeks: u32,
+    pub last_workout_date: Option<NaiveDate>,
 }
 
 pub struct ListFriendsUseCase {
@@ -53,6 +57,8 @@ impl ListFriendsUseCase {
                 params.cursor.as_deref(),
             )
             .await?;
+
+        let today = Utc::now().date_naive();
 
         let friend_id = |user1_id: &str, user2_id: &str| -> String {
             if user1_id == params.user_id {
@@ -88,6 +94,9 @@ impl ListFriendsUseCase {
                     picture_url: user.picture_url.clone(),
                     status: friendship.status(),
                     requested_by_me: friendship.requested_by() == params.user_id,
+                    level: user.stats.level(),
+                    streak_weeks: user.stats.streak_on(today),
+                    last_workout_date: user.stats.last_workout_date,
                 })
             })
             .collect();

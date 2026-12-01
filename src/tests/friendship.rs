@@ -4,7 +4,7 @@ use axum::http::StatusCode;
 
 use crate::{
     application::{
-        ports::repositories::FriendshipRepository,
+        ports::repositories::{FriendshipRepository, UserRepository},
         use_cases::friendships::{
             AcceptFriendRequestUseCase, AcceptFriendRequestUseCaseParams, ListFriendsUseCase,
             ListFriendsUseCaseParams, RemoveFriendshipUseCase, RemoveFriendshipUseCaseParams,
@@ -232,4 +232,36 @@ async fn list_validates_limit() {
 
     assert_eq!(zero.code, StatusCode::BAD_REQUEST);
     assert_eq!(too_big.code, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn list_includes_each_friend_progress() {
+    let context = Context::new();
+    let today = chrono::Utc::now().date_naive();
+    let mut bob = context.users.find_by_id("u2").await.unwrap().unwrap();
+    bob.record_exercise("bench", "Bench", None, None, today);
+    bob.stats.xp = 1_000;
+    let version = bob.stats.progress_version;
+    context.users.update_progress(&bob, version).await.unwrap();
+    context.send("u1", "u2").await.unwrap();
+    context.accept("u2", "u1").await.unwrap();
+
+    let friend = ListFriendsUseCase {
+        friendship_repository: context.friendships.clone(),
+        user_repository: context.users.clone(),
+    }
+    .execute(ListFriendsUseCaseParams {
+        user_id: "u1".to_string(),
+        status: None,
+        limit: None,
+        cursor: None,
+    })
+    .await
+    .unwrap()
+    .items
+    .remove(0);
+
+    assert_eq!(friend.level, 4);
+    assert_eq!(friend.streak_weeks, 1);
+    assert_eq!(friend.last_workout_date, Some(today));
 }

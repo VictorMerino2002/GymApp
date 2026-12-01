@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use chrono::Utc;
 use serde::Serialize;
 
 use crate::{
@@ -47,6 +48,7 @@ impl GetLeaderboardUseCase {
                 .then_with(|| a.username.to_lowercase().cmp(&b.username.to_lowercase()))
         });
 
+        let today = Utc::now().date_naive();
         let mut entries: Vec<LeaderboardEntry> = Vec::with_capacity(users.len());
         for (position, user) in users.into_iter().enumerate() {
             let rank = match entries.last() {
@@ -59,7 +61,7 @@ impl GetLeaderboardUseCase {
                 is_me: user.id == params.user_id,
                 level: user.stats.level(),
                 xp: user.stats.xp,
-                streak_weeks: user.stats.streak_weeks,
+                streak_weeks: user.stats.streak_on(today),
                 user_id: user.id,
                 username: user.username,
                 picture_url: user.picture_url,
