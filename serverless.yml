@@ -67,6 +67,7 @@ custom:
       dev:
         - http://localhost:5173
         - http://localhost:4173
+        - https://d3dvwacc3hh6c6.cloudfront.net
   throttling:
     default:
       rate: 50
