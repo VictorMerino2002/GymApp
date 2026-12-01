@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use chrono::Utc;
+
 use crate::{
     application::{ports::repositories::UserRepository, use_cases::me::Profile},
     domain::value_objects::Error,
@@ -18,7 +20,7 @@ impl GetProfileUseCase {
         self.user_repository
             .find_by_id(&params.user_id)
             .await?
-            .map(Profile::from)
+            .map(|user| Profile::new(user, Utc::now().date_naive()))
             .ok_or_else(|| Error::unauthorized("User not found"))
     }
 }

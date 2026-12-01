@@ -216,6 +216,8 @@ async fn profile_shows_records_only_to_accepted_friends_and_self() {
         let record = PersonalRecord {
             weight_kg: 80.0,
             reps: 5,
+            exercise_name: None,
+            achieved_at: None,
         };
         stored.personal_records.insert("bench".to_string(), record);
         context.users.insert(stored);

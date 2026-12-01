@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use chrono::Utc;
+
 use crate::{
     application::{ports::repositories::UserRepository, use_cases::me::Profile},
     domain::{
@@ -48,6 +50,6 @@ impl UpdateProfileUseCase {
             .update_profile(&user, &previous_username)
             .await?;
 
-        Ok(Profile::from(user))
+        Ok(Profile::new(user, Utc::now().date_naive()))
     }
 }

@@ -82,8 +82,13 @@ impl CreateExerciseHistoryUseCase {
         let (reward, level_before, level_after) =
             update_user_progress(&*self.user_repository, &params.user_id, |user| {
                 let level_before = user.stats.level();
-                let reward =
-                    user.record_exercise(&params.exercise_id, params.weight_kg, params.reps, today);
+                let reward = user.record_exercise(
+                    &params.exercise_id,
+                    &exercise.name,
+                    params.weight_kg,
+                    params.reps,
+                    today,
+                );
                 (reward, level_before, user.stats.level())
             })
             .await?;

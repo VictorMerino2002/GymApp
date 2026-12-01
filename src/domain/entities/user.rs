@@ -16,7 +16,7 @@ const XP_PER_SESSION: u32 = 50;
 const XP_PERSONAL_RECORD: u32 = 25;
 const XP_PER_STREAK_WEEK: u32 = 5;
 const MAX_STREAK_BONUS: u32 = 50;
-const DAILY_XP_CAP: u32 = 300;
+pub const DAILY_XP_CAP: u32 = 300;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct User {
@@ -56,10 +56,14 @@ pub struct ExerciseReward {
     pub personal_record: bool,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PersonalRecord {
     pub weight_kg: f32,
     pub reps: u16,
+    #[serde(default)]
+    pub exercise_name: Option<String>,
+    #[serde(default)]
+    pub achieved_at: Option<NaiveDate>,
 }
 
 impl PersonalRecord {
@@ -72,6 +76,25 @@ impl PersonalRecord {
 impl Stats {
     pub fn level(&self) -> u32 {
         level_from_xp(self.xp)
+    }
+
+    pub fn streak_on(&self, date: NaiveDate) -> u32 {
+        let Some(last) = self.last_workout_date else {
+            return 0;
+        };
+        if week_start(last) >= week_start(date) - Duration::weeks(1) {
+            self.streak_weeks
+        } else {
+            0
+        }
+    }
+
+    pub fn xp_on(&self, date: NaiveDate) -> u32 {
+        if self.last_workout_date == Some(date) {
+            self.xp_today
+        } else {
+            0
+        }
     }
 }
 
@@ -154,12 +177,14 @@ impl User {
     pub fn record_exercise(
         &mut self,
         exercise_id: &str,
+        exercise_name: &str,
         weight_kg: Option<f32>,
         reps: Option<u16>,
         today: NaiveDate,
     ) -> ExerciseReward {
         let mut xp = XP_PER_SET + self.register_workout_day(today);
-        let personal_record = self.update_personal_record(exercise_id, weight_kg, reps);
+        let personal_record =
+            self.update_personal_record(exercise_id, exercise_name, weight_kg, reps, today);
 
         if personal_record {
             xp += XP_PERSONAL_RECORD;
@@ -220,8 +245,10 @@ impl User {
     fn update_personal_record(
         &mut self,
         exercise_id: &str,
+        exercise_name: &str,
         weight_kg: Option<f32>,
         reps: Option<u16>,
+        today: NaiveDate,
     ) -> bool {
         let Some(reps) = reps else {
             return false;
@@ -230,6 +257,8 @@ impl User {
         let candidate = PersonalRecord {
             weight_kg: weight_kg.unwrap_or(0.0),
             reps,
+            exercise_name: Some(exercise_name.to_string()),
+            achieved_at: Some(today),
         };
 
         match self.personal_records.get(exercise_id) {

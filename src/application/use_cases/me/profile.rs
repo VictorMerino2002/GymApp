@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 
+use chrono::NaiveDate;
 use serde::Serialize;
 
 use crate::domain::{
-    entities::{PersonalRecord, User, xp_for_level},
+    entities::{DAILY_XP_CAP, PersonalRecord, User, xp_for_level},
     value_objects::Role,
 };
 
@@ -26,10 +27,13 @@ pub struct ProfileStats {
     pub exercises_done: u32,
     pub sessions_done: u32,
     pub streak_weeks: u32,
+    pub last_workout_date: Option<NaiveDate>,
+    pub xp_today: u32,
+    pub daily_xp_cap: u32,
 }
 
-impl From<User> for Profile {
-    fn from(user: User) -> Self {
+impl Profile {
+    pub fn new(user: User, today: NaiveDate) -> Self {
         let level = user.stats.level();
 
         Self {
@@ -44,7 +48,10 @@ impl From<User> for Profile {
                 next_level_xp: xp_for_level(level + 1),
                 exercises_done: user.stats.exercises_done,
                 sessions_done: user.stats.sessions_done,
-                streak_weeks: user.stats.streak_weeks,
+                streak_weeks: user.stats.streak_on(today),
+                last_workout_date: user.stats.last_workout_date,
+                xp_today: user.stats.xp_on(today),
+                daily_xp_cap: DAILY_XP_CAP,
             },
             personal_records: user.personal_records,
         }

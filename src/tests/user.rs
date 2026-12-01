@@ -120,7 +120,7 @@ fn level_thresholds_match_xp_for_level() {
 #[test]
 fn first_exercise_awards_set_xp_and_stores_record_without_pr() {
     let mut user = new_user();
-    let reward = user.record_exercise("bench", Some(60.0), Some(8), monday());
+    let reward = user.record_exercise("bench", "Bench", Some(60.0), Some(8), monday());
 
     assert_eq!(
         reward,
@@ -137,7 +137,9 @@ fn first_exercise_awards_set_xp_and_stores_record_without_pr() {
         user.personal_records.get("bench"),
         Some(&PersonalRecord {
             weight_kg: 60.0,
-            reps: 8
+            reps: 8,
+            exercise_name: Some("Bench".to_string()),
+            achieved_at: Some(monday()),
         })
     );
 }
@@ -145,8 +147,8 @@ fn first_exercise_awards_set_xp_and_stores_record_without_pr() {
 #[test]
 fn heavier_weight_is_a_personal_record() {
     let mut user = new_user();
-    user.record_exercise("bench", Some(60.0), Some(8), monday());
-    let reward = user.record_exercise("bench", Some(62.5), Some(5), monday());
+    user.record_exercise("bench", "Bench", Some(60.0), Some(8), monday());
+    let reward = user.record_exercise("bench", "Bench", Some(62.5), Some(5), monday());
 
     assert_eq!(
         reward,
@@ -159,7 +161,9 @@ fn heavier_weight_is_a_personal_record() {
         user.personal_records.get("bench"),
         Some(&PersonalRecord {
             weight_kg: 62.5,
-            reps: 5
+            reps: 5,
+            exercise_name: Some("Bench".to_string()),
+            achieved_at: Some(monday()),
         })
     );
 }
@@ -167,20 +171,20 @@ fn heavier_weight_is_a_personal_record() {
 #[test]
 fn same_weight_needs_more_reps_to_be_a_record() {
     let mut user = new_user();
-    user.record_exercise("bench", Some(60.0), Some(8), monday());
+    user.record_exercise("bench", "Bench", Some(60.0), Some(8), monday());
 
     assert!(
         !user
-            .record_exercise("bench", Some(60.0), Some(8), monday())
+            .record_exercise("bench", "Bench", Some(60.0), Some(8), monday())
             .personal_record
     );
     assert!(
         !user
-            .record_exercise("bench", Some(55.0), Some(12), monday())
+            .record_exercise("bench", "Bench", Some(55.0), Some(12), monday())
             .personal_record
     );
     assert!(
-        user.record_exercise("bench", Some(60.0), Some(9), monday())
+        user.record_exercise("bench", "Bench", Some(60.0), Some(9), monday())
             .personal_record
     );
 }
@@ -188,17 +192,19 @@ fn same_weight_needs_more_reps_to_be_a_record() {
 #[test]
 fn bodyweight_exercises_compare_reps() {
     let mut user = new_user();
-    user.record_exercise("pullup", None, Some(8), monday());
+    user.record_exercise("pullup", "Pullup", None, Some(8), monday());
 
     assert!(
-        user.record_exercise("pullup", None, Some(10), monday())
+        user.record_exercise("pullup", "Pullup", None, Some(10), monday())
             .personal_record
     );
     assert_eq!(
         user.personal_records.get("pullup"),
         Some(&PersonalRecord {
             weight_kg: 0.0,
-            reps: 10
+            reps: 10,
+            exercise_name: Some("Pullup".to_string()),
+            achieved_at: Some(monday()),
         })
     );
 }
@@ -206,7 +212,7 @@ fn bodyweight_exercises_compare_reps() {
 #[test]
 fn exercise_without_reps_never_touches_records() {
     let mut user = new_user();
-    let reward = user.record_exercise("plank", Some(10.0), None, monday());
+    let reward = user.record_exercise("plank", "Plank", Some(10.0), None, monday());
 
     assert!(!reward.personal_record);
     assert!(user.personal_records.is_empty());
@@ -216,11 +222,11 @@ fn exercise_without_reps_never_touches_records() {
 #[test]
 fn records_are_tracked_per_exercise() {
     let mut user = new_user();
-    user.record_exercise("bench", Some(100.0), Some(5), monday());
+    user.record_exercise("bench", "Bench", Some(100.0), Some(5), monday());
 
     assert!(
         !user
-            .record_exercise("squat", Some(50.0), Some(5), monday())
+            .record_exercise("squat", "Squat", Some(50.0), Some(5), monday())
             .personal_record
     );
     assert_eq!(user.personal_records.len(), 2);
@@ -229,8 +235,8 @@ fn records_are_tracked_per_exercise() {
 #[test]
 fn workouts_in_the_same_week_keep_the_streak() {
     let mut user = new_user();
-    user.record_exercise("bench", None, None, monday());
-    let reward = user.record_exercise("bench", None, None, date(2024, 1, 7));
+    user.record_exercise("bench", "Bench", None, None, monday());
+    let reward = user.record_exercise("bench", "Bench", None, None, date(2024, 1, 7));
 
     assert_eq!(user.stats.streak_weeks, 1);
     assert_eq!(reward.xp, 10);
@@ -239,10 +245,10 @@ fn workouts_in_the_same_week_keep_the_streak() {
 #[test]
 fn consecutive_weeks_grow_the_streak_and_award_a_bonus_once_per_day() {
     let mut user = new_user();
-    user.record_exercise("bench", None, None, date(2024, 1, 7));
+    user.record_exercise("bench", "Bench", None, None, date(2024, 1, 7));
 
-    let first = user.record_exercise("bench", None, None, date(2024, 1, 8));
-    let second = user.record_exercise("bench", None, None, date(2024, 1, 8));
+    let first = user.record_exercise("bench", "Bench", None, None, date(2024, 1, 8));
+    let second = user.record_exercise("bench", "Bench", None, None, date(2024, 1, 8));
 
     assert_eq!(user.stats.streak_weeks, 2);
     assert_eq!(first.xp, 15);
@@ -252,11 +258,11 @@ fn consecutive_weeks_grow_the_streak_and_award_a_bonus_once_per_day() {
 #[test]
 fn missing_a_week_resets_the_streak() {
     let mut user = new_user();
-    user.record_exercise("bench", None, None, monday());
-    user.record_exercise("bench", None, None, date(2024, 1, 8));
+    user.record_exercise("bench", "Bench", None, None, monday());
+    user.record_exercise("bench", "Bench", None, None, date(2024, 1, 8));
     assert_eq!(user.stats.streak_weeks, 2);
 
-    user.record_exercise("bench", None, None, date(2024, 1, 22));
+    user.record_exercise("bench", "Bench", None, None, date(2024, 1, 22));
     assert_eq!(user.stats.streak_weeks, 1);
 }
 
@@ -266,7 +272,7 @@ fn streak_bonus_is_capped() {
     user.stats.streak_weeks = 30;
     user.stats.last_workout_date = Some(date(2023, 12, 31));
 
-    let reward = user.record_exercise("bench", None, None, monday());
+    let reward = user.record_exercise("bench", "Bench", None, None, monday());
 
     assert_eq!(user.stats.streak_weeks, 31);
     assert_eq!(reward.xp, 10 + 50);
@@ -275,12 +281,20 @@ fn streak_bonus_is_capped() {
 #[test]
 fn daily_xp_is_capped_and_resets_the_next_day() {
     let mut user = new_user();
-    user.record_exercise("bench", None, None, monday());
+    user.record_exercise("bench", "Bench", None, None, monday());
     user.stats.xp_today = 296;
     let xp_before = user.stats.xp;
 
-    assert_eq!(user.record_exercise("bench", None, None, monday()).xp, 4);
-    assert_eq!(user.record_exercise("bench", None, None, monday()).xp, 0);
+    assert_eq!(
+        user.record_exercise("bench", "Bench", None, None, monday())
+            .xp,
+        4
+    );
+    assert_eq!(
+        user.record_exercise("bench", "Bench", None, None, monday())
+            .xp,
+        0
+    );
     assert_eq!(user.complete_session(monday()), 0);
     assert_eq!(user.stats.xp, xp_before + 4);
     assert_eq!(user.stats.xp_today, 300);
@@ -288,7 +302,7 @@ fn daily_xp_is_capped_and_resets_the_next_day() {
     assert_eq!(user.stats.sessions_done, 1);
 
     assert_eq!(
-        user.record_exercise("bench", None, None, date(2024, 1, 2))
+        user.record_exercise("bench", "Bench", None, None, date(2024, 1, 2))
             .xp,
         10
     );
@@ -308,7 +322,7 @@ fn completing_a_session_awards_session_xp() {
 #[test]
 fn undo_exercise_subtracts_without_underflow() {
     let mut user = new_user();
-    user.record_exercise("bench", None, None, monday());
+    user.record_exercise("bench", "Bench", None, None, monday());
 
     user.undo_exercise(10);
     assert_eq!(user.stats.xp, 0);
@@ -717,4 +731,57 @@ async fn set_role_by_username_for_unknown_user_is_not_found() {
         .unwrap_err();
 
     assert_eq!(error.code, StatusCode::NOT_FOUND);
+}
+
+#[test]
+fn personal_record_keeps_the_exercise_name_and_the_day_it_was_set() {
+    let mut user = new_user();
+    user.record_exercise("bench", "Bench", Some(60.0), Some(8), monday());
+    user.record_exercise(
+        "bench",
+        "Bench press",
+        Some(65.0),
+        Some(5),
+        date(2024, 1, 3),
+    );
+    user.record_exercise(
+        "bench",
+        "Bench press",
+        Some(50.0),
+        Some(5),
+        date(2024, 1, 4),
+    );
+
+    let record = user.personal_records.get("bench").unwrap();
+    assert_eq!(record.exercise_name.as_deref(), Some("Bench press"));
+    assert_eq!(record.achieved_at, Some(date(2024, 1, 3)));
+}
+
+#[test]
+fn legacy_personal_records_without_metadata_still_load() {
+    let record: PersonalRecord = serde_json::from_str(r#"{"weight_kg":60.0,"reps":8}"#).unwrap();
+
+    assert_eq!(record.exercise_name, None);
+    assert_eq!(record.achieved_at, None);
+}
+
+#[test]
+fn xp_today_only_counts_when_the_last_workout_was_that_day() {
+    let mut user = new_user();
+    user.record_exercise("bench", "Bench", None, None, monday());
+
+    assert_eq!(user.stats.xp_on(monday()), 10);
+    assert_eq!(user.stats.xp_on(date(2024, 1, 2)), 0);
+}
+
+#[test]
+fn streak_expires_after_a_full_week_without_training() {
+    let mut user = new_user();
+    user.record_exercise("bench", "Bench", None, None, monday());
+    user.record_exercise("bench", "Bench", None, None, date(2024, 1, 8));
+
+    assert_eq!(user.stats.streak_on(date(2024, 1, 8)), 2);
+    assert_eq!(user.stats.streak_on(date(2024, 1, 21)), 2);
+    assert_eq!(user.stats.streak_on(date(2024, 1, 22)), 0);
+    assert_eq!(Stats::default().streak_on(monday()), 0);
 }
